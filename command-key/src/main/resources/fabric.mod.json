@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1, "id": "commandkey", "name": "command_key", "version": "${version}",
+  "description": "Use /key [id] with give permission, or name a stick command_key:home in an anvil. Sneak and use to edit its command.",
+  "environment": "client",
+  "entrypoints": {"client":["dev.commandkey.KeyClient"],"modmenu":["dev.commandkey.MenuIntegration"]},
+  "mixins": ["commandkey.client.json"],
+  "depends":{"minecraft":"26.4","fabricloader":">=0.20.1","fabric-api":"*","java":">=25"}
+}

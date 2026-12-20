@@ -1,0 +1,1 @@
+$give @s minecraft:stick[minecraft:custom_name='Shared Key',minecraft:custom_data={shared_key:1b,ck_a:$(a),ck_b:$(b)},minecraft:consumable={consume_seconds:3600000.0f,animation:'none',has_consume_particles:false}] 1

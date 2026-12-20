@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.commandkey.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["UseKeyMixin", "AnvilNameMixin"],
+  "injectors": {"defaultRequire": 1}
+}

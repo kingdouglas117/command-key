@@ -1,0 +1,15 @@
+// Each optional Mod Menu integration ships in its own mod's namespace.
+def menuJar = file("${System.getenv('APPDATA')}/.minecraft/mods/modmenu-22.0.0-rc.1.jar")
+if (menuJar.exists()) {
+    dependencies { compileOnly files(menuJar) }
+} else {
+    repositories { maven { url = 'https://maven.terraformersmc.com/releases/' } }
+    dependencies { compileOnly 'com.terraformersmc:modmenu:22.0.0-rc.1' }
+}
+def namespace = project.group.toString()
+def generateMenu = tasks.register('generateMenu', Sync) {
+    inputs.property('namespace', namespace)
+    from('../mod-options') { filter { line -> line.replace('package dev.settings;', "package ${namespace};") } }
+    into layout.buildDirectory.dir('generated/menu')
+}
+sourceSets.main.java.srcDir(generateMenu)
