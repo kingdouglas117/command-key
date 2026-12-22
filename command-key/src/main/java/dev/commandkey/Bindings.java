@@ -42,12 +42,17 @@ public final class Bindings {
         if (!isKey(KEY_SUFFIX.matcher(name).replaceFirst(""))) return null;
         // Keep existing saved commands under their original storage keys.
         name = "Command Key" + name.substring(NAME.length());
+        String scope = scope(client);
+        return scope == null ? null : scope + name;
+    }
+
+    static String scope(Minecraft client) {
         var local = client.getSingleplayerServer();
         var remote = client.getCurrentServer();
         if (local == null && remote == null) return null;
         String scope = local != null ? "world:" + local.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize()
                 : "server:" + remote.ip;
-        return client.getUser().getProfileId() + "|" + scope.length() + ":" + scope + "|" + name;
+        return client.getUser().getProfileId() + "|" + scope.length() + ":" + scope + "|";
     }
 
     static Properties load() throws IOException {
@@ -60,16 +65,16 @@ public final class Bindings {
         return bindings;
     }
 
-    static void save(String id, String command) throws IOException {
+    static boolean save(String scope, String id, String command, int shortcut) throws IOException {
         Properties bindings = load();
-        if (command.isEmpty()) bindings.remove(id);
-        else bindings.setProperty(id, command);
+        if (!Shortcuts.update(bindings, scope, id, command, shortcut)) return false;
         Path temp = Files.createTempFile(FILE.getParent(), "command-key", ".tmp");
         try {
             try (var output = Files.newOutputStream(temp)) {
                 bindings.store(output, NAME + " local bindings");
             }
             Files.move(temp, FILE, StandardCopyOption.REPLACE_EXISTING);
+            return true;
         } finally {
             Files.deleteIfExists(temp);
         }

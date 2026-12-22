@@ -1,7 +1,10 @@
 package dev.commandkey;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.blaze3d.platform.InputConstants;
 import java.io.IOException;
+import java.util.Map;
+import java.util.Properties;
 import net.minecraft.client.multiplayer.ClientSuggestionContext;
 import net.minecraft.server.permissions.PermissionSet;
 import net.fabricmc.api.ClientModInitializer;
@@ -23,6 +26,40 @@ import net.minecraft.world.InteractionHand;
 
 public final class KeyClient implements ClientModInitializer {
     private static boolean pressed;
+    private static String activeScope;
+    private static Map<Integer, String> shortcuts = Map.of();
+    private static Properties saved;
+
+    private static boolean usable(String command) {
+        return !command.isBlank() && command.length() <= Bindings.LIMIT
+                && command.chars().noneMatch(Character::isISOControl);
+    }
+
+    public static void runShortcut(long window, int key) {
+        if (!Option.KEYS.enabled || !Option.SHORTCUTS.enabled || key <= 0) return;
+        Minecraft client = Minecraft.getInstance();
+        var player = client.player;
+        if (player == null || client.getConnection() == null || player.isSpectator() || !player.isAlive()
+                || window != client.getWindow().handle() || !client.isWindowActive() || client.isPaused()
+                || client.gui.screen() != null || client.gui.overlay() != null) return;
+        String scope = Bindings.scope(client);
+        if (scope == null) return;
+        if (!scope.equals(activeScope)) {
+            activeScope = scope;
+            shortcuts = Map.of();
+            try {
+                saved = Bindings.load();
+                shortcuts = Shortcuts.byKey(saved, scope);
+            } catch (IOException | IllegalArgumentException error) {
+                player.sendOverlayMessage(Component.literal("Cannot read command-key.properties"));
+                return;
+            }
+        }
+        String id = shortcuts.get(key);
+        if (id == null) return;
+        String command = saved.getProperty(id, "");
+        if (usable(command)) player.connection.sendCommand(command);
+    }
 
     public void onInitializeClient() {
         Preferences.load();
@@ -33,6 +70,7 @@ public final class KeyClient implements ClientModInitializer {
                                 .executes(ctx -> giveKey(ctx.getSource(), Bindings.NAME + ":"
                                         + StringArgumentType.getString(ctx, "id").strip())))));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (client.player == null) activeScope = null;
             if (!client.options.keyUse.isDown()) pressed = false;
         });
     }
@@ -60,15 +98,15 @@ public final class KeyClient implements ClientModInitializer {
             if (pressed || client.gui.screen() != null) return true;
             pressed = true;
             try {
-                String command = Bindings.load().getProperty(id, "");
-                if (player.isSecondaryUseActive() || command.isBlank() || command.length() > Bindings.LIMIT
-                        || command.chars().anyMatch(Character::isISOControl)) {
-                    client.gui.setScreen(new Editor(hand, id, command));
+                var bindings = Bindings.load();
+                String command = bindings.getProperty(id, "");
+                if (player.isSecondaryUseActive() || !usable(command)) {
+                    client.gui.setScreen(new Editor(hand, id, command, Shortcuts.key(bindings, id)));
                 } else {
                     connection.sendCommand(command);
                 }
             } catch (IOException | IllegalArgumentException error) {
-                client.gui.setScreen(new Editor(hand, id, ""));
+                client.gui.setScreen(new Editor(hand, id, "", 0));
                 if (client.gui.screen() instanceof Editor editor) editor.status = "Cannot read command-key.properties";
             }
             return true;
@@ -86,11 +124,23 @@ public final class KeyClient implements ClientModInitializer {
         private int actionsY;
         private static final int LIST_Y = 72;
 
-        Editor(InteractionHand hand, String id, String previous) {
+        private int shortcut;
+        private boolean listening;
+        private Button shortcutButton;
+
+        private Component shortcutLabel() {
+            if (listening) return Component.literal("Press a key...");
+            String name = shortcut == 0 ? "Unbound" :
+                    InputConstants.Type.KEYBOARD.getOrCreate(shortcut).getDisplayName().getString();
+            return Component.literal("Shortcut: " + name);
+        }
+
+        Editor(InteractionHand hand, String id, String previous, int shortcut) {
             super(Component.literal(Bindings.NAME));
             this.hand = hand;
             this.id = id;
             this.previous = previous;
+            this.shortcut = shortcut;
         }
 
         private String command() {
@@ -106,7 +156,11 @@ public final class KeyClient implements ClientModInitializer {
                 return;
             }
             try {
-                Bindings.save(id, value);
+                if (!Bindings.save(Bindings.scope(minecraft), id, value, shortcut)) {
+                    status = "Shortcut taken. Choose another key.";
+                    return;
+                }
+                activeScope = null;
                 onClose();
             } catch (IOException | IllegalArgumentException error) {
                 status = "Cannot save command-key.properties";
@@ -127,6 +181,11 @@ public final class KeyClient implements ClientModInitializer {
         protected void init() {
             int span = Math.min(330, width - 44);
             int left = (width - span) / 2;
+            shortcutButton = addRenderableWidget(Button.builder(shortcutLabel(), button -> {
+                listening = !listening;
+                button.setMessage(shortcutLabel());
+                field.setFocused(false);
+            }).bounds(left + span - 148, LIST_Y - 59, 148, 20).build());
             int rows = Math.clamp((height - LIST_Y - 60) / 12, 1, 10);
             actionsY = LIST_Y + rows * 12 + 26;
             String draft = field == null ? previous : field.getValue();
@@ -174,12 +233,24 @@ public final class KeyClient implements ClientModInitializer {
 
         @Override
         public boolean keyPressed(KeyEvent event) {
+            if (listening) {
+                int key = event.key();
+                if (key == InputConstants.KEY_DELETE || key == InputConstants.KEY_BACKSPACE) shortcut = 0;
+                else if (key != InputConstants.KEY_ESCAPE && key > 0) shortcut = key;
+                listening = false;
+                shortcutButton.setMessage(shortcutLabel());
+                return true;
+            }
             return (Option.SUGGEST.enabled && field.isFocused() && suggestions.keyPressed(event)) || super.keyPressed(event);
         }
 
         @Override
         public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-            return (Option.SUGGEST.enabled && suggestions.mouseClicked(event)) || super.mouseClicked(event, doubleClick);
+            if (listening && !shortcutButton.isMouseOver(event.x(), event.y())) {
+                listening = false;
+                shortcutButton.setMessage(shortcutLabel());
+            }
+            return (Option.SUGGEST.enabled && field.isFocused() && suggestions.mouseClicked(event)) || super.mouseClicked(event, doubleClick);
         }
 
         @Override
@@ -198,10 +269,10 @@ public final class KeyClient implements ClientModInitializer {
             String count = command().length() + " / 255";
             graphics.text(font, count, left + span - font.width(count), top - 35, 0xFFAEBBD1);
             if (Option.SUGGEST.enabled) graphics.text(font, "Tab to complete  /  Arrows to select", left, actionsY - 23, 0xFFE7EAF0);
-            graphics.text(font, status, left, actionsY - 12, 0xFFAEBBD1);
+            graphics.text(font, listening ? "Esc cancels / Delete unbinds" : status, left, actionsY - 12, 0xFFAEBBD1);
             super.extractRenderState(graphics);
             graphics.nextStratum();
-            if (Option.SUGGEST.enabled) suggestions.extractRenderState(graphics);
+            if (Option.SUGGEST.enabled && field.isFocused()) suggestions.extractRenderState(graphics);
         }
     }
 }

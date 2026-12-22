@@ -12,6 +12,16 @@ Download the [latest Command Key JAR](https://github.com/kingdouglas117/command-
 2. Sneak and right-click with the stick to edit its command. Enter a command you can run, then choose **Save**.
 3. Right-click to run it. Normal server permissions apply.
 
+## Keyboard shortcuts
+
+Sneak and right-click a command stick, click **Shortcut**, press an unused key, then click **Save**. Press the key during gameplay to run the saved command, even with empty hands. Right-click still works. Minecraft controls also respond to their assigned keys.
+
+To remove a shortcut, click **Shortcut**, press **Delete** or **Backspace**, and save. **Esc** cancels key selection. **Clear** removes both the command and its shortcut. Turn off **Command shortcuts** in Mod Menu to disable all shortcuts without erasing them.
+
+Shortcuts are local to your player and world or server. Each key can run one command in that context. Chat and menus ignore shortcuts. Normal command permissions still apply.
+
+## Sharing
+
 The **Share** button uses `/give` to create a book. Review commands before running them.
 
 ## Optional SharedKeys data pack

@@ -2,6 +2,7 @@ package dev.commandkey;
 
 enum Option {
     KEYS(true,"Use command keys","Right-click named sticks to edit or run their commands."),
+    SHORTCUTS(true,"Command shortcuts","Run saved commands with keys assigned in the stick editor, even without holding a stick.",KEYS),
     OFFHAND(true,"Allow offhand keys","Turn off to keep an offhand key from taking over right-click.",KEYS),
     SUGGEST(true,"Command suggestions","Show vanilla suggestions and enable Tab completion in the editor.",KEYS),
     PREVIEW(true,"Shared book preview","Check whether a book command is likely to require confirmation.",KEYS),
