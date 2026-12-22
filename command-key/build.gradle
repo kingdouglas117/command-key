@@ -1,7 +1,7 @@
 plugins {
     id 'net.fabricmc.fabric-loom' version '1.19-SNAPSHOT'
 }
-version = '2.1.0+26.4'
+version = '2.2.0+26.4'
 group = 'dev.commandkey'
 apply from: '../mod-options.gradle'
 dependencies {

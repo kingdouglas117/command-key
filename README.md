@@ -14,6 +14,8 @@ Download the [latest Command Key JAR](https://github.com/kingdouglas117/command-
 
 ## Keyboard shortcuts
 
+Type `/keybinds` in chat to manage saved commands for this world or server without holding a stick. Select a shortcut and press a key to save immediately. Delete or Backspace removes the shortcut and Esc cancels the change. Create your first command with a stick as described above.
+
 Sneak and right-click a command stick, click **Shortcut**, press an unused key, then click **Save**. Press the key during gameplay to run the saved command, even with empty hands. Right-click still works. Minecraft controls also respond to their assigned keys.
 
 To remove a shortcut, click **Shortcut**, press **Delete** or **Backspace**, and save. **Esc** cancels key selection. **Clear** removes both the command and its shortcut. Turn off **Command shortcuts** in Mod Menu to disable all shortcuts without erasing them.

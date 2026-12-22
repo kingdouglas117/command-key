@@ -67,6 +67,17 @@ public final class Bindings {
 
     static boolean save(String scope, String id, String command, int shortcut) throws IOException {
         Properties bindings = load();
+        return save(bindings, scope, id, command, shortcut);
+    }
+
+    static boolean rebind(String scope, String id, int shortcut) throws IOException {
+        Properties bindings = load();
+        String command = bindings.getProperty(id);
+        if (!id.startsWith(scope) || command == null || command.isBlank()) throw new IOException("Missing command");
+        return save(bindings, scope, id, command, shortcut);
+    }
+
+    private static boolean save(Properties bindings, String scope, String id, String command, int shortcut) throws IOException {
         if (!Shortcuts.update(bindings, scope, id, command, shortcut)) return false;
         Path temp = Files.createTempFile(FILE.getParent(), "command-key", ".tmp");
         try {

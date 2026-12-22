@@ -26,6 +26,12 @@ import net.minecraft.world.InteractionHand;
 
 public final class KeyClient implements ClientModInitializer {
     private static boolean pressed;
+    private static boolean openShortcuts;
+
+    static void reloadShortcuts() {
+        activeScope = null;
+    }
+
     private static String activeScope;
     private static Map<Integer, String> shortcuts = Map.of();
     private static Properties saved;
@@ -63,14 +69,27 @@ public final class KeyClient implements ClientModInitializer {
 
     public void onInitializeClient() {
         Preferences.load();
-        ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) ->
-                dispatcher.register(ClientCommands.literal("key")
-                        .executes(ctx -> giveKey(ctx.getSource(), Bindings.freshName()))
-                        .then(ClientCommands.argument("id", StringArgumentType.greedyString())
-                                .executes(ctx -> giveKey(ctx.getSource(), Bindings.NAME + ":"
-                                        + StringArgumentType.getString(ctx, "id").strip())))));
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> {
+            dispatcher.register(ClientCommands.literal("keybinds").executes(ctx -> {
+                // Open after chat finishes handling Enter and closes.
+                openShortcuts = true;
+                return 1;
+            }));
+            dispatcher.register(ClientCommands.literal("key")
+                    .executes(ctx -> giveKey(ctx.getSource(), Bindings.freshName()))
+                    .then(ClientCommands.argument("id", StringArgumentType.greedyString())
+                            .executes(ctx -> giveKey(ctx.getSource(), Bindings.NAME + ":"
+                                    + StringArgumentType.getString(ctx, "id").strip()))));
+        });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client.player == null) activeScope = null;
+            if (openShortcuts) {
+                openShortcuts = false;
+                if (client.player != null && client.gui.screen() == null) {
+                    String scope = Bindings.scope(client);
+                    if (scope != null) client.gui.setScreen(new ShortcutScreen(scope));
+                }
+            }
+            if (client.player == null) reloadShortcuts();
             if (!client.options.keyUse.isDown()) pressed = false;
         });
     }
@@ -160,7 +179,7 @@ public final class KeyClient implements ClientModInitializer {
                     status = "Shortcut taken. Choose another key.";
                     return;
                 }
-                activeScope = null;
+                reloadShortcuts();
                 onClose();
             } catch (IOException | IllegalArgumentException error) {
                 status = "Cannot save command-key.properties";
